@@ -277,41 +277,96 @@ func (r *K8sRunner) buildJob(jobName, executionID string, step *domain.StepDefin
 	return job
 }
 
-// watchJobCompletion watches a Job until it completes or fails
+const (
+	// maxWatchReestablish bounds how many times a closed watch is re-established
+	// in a row without seeing a job event before the runner gives up.
+	maxWatchReestablish = 5
+)
+
+// watchRetryBackoff is the pause before re-establishing a closed watch.
+var watchRetryBackoff = 500 * time.Millisecond
+
+// watchJobCompletion watches a Job until it completes or fails. If the watch
+// channel closes (API server watch timeout or Stop), the Job is re-read so a
+// completion during the gap is not missed, then the watch is re-established
+// from the latest ResourceVersion.
 func (r *K8sRunner) watchJobCompletion(ctx context.Context, job *batchv1.Job) (int, error) {
-	watcher, err := r.client.BatchV1().Jobs(r.namespace).Watch(ctx, metav1.ListOptions{
-		FieldSelector: fmt.Sprintf("metadata.name=%s", job.Name),
-		Watch:         true,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("failed to watch job: %w", err)
-	}
-	defer watcher.Stop()
+	resourceVersion := job.ResourceVersion
+	closedWithoutEvent := 0
 
 	for {
+		watcher, err := r.client.BatchV1().Jobs(r.namespace).Watch(ctx, metav1.ListOptions{
+			FieldSelector:   fmt.Sprintf("metadata.name=%s", job.Name),
+			Watch:           true,
+			ResourceVersion: resourceVersion,
+		})
+		if err != nil {
+			return 0, fmt.Errorf("failed to watch job: %w", err)
+		}
+
+		exitCode, done, sawEvent, err := r.drainJobWatch(ctx, watcher, &resourceVersion)
+		watcher.Stop()
+		if done || err != nil {
+			return exitCode, err
+		}
+
+		// Watch channel closed: re-read the Job before re-watching.
+		current, err := r.client.BatchV1().Jobs(r.namespace).Get(ctx, job.Name, metav1.GetOptions{})
+		if err != nil {
+			return 0, fmt.Errorf("failed to re-read job after watch closed: %w", err)
+		}
+		if r.isJobComplete(current) || r.isJobFailed(current) {
+			return r.getJobExitCode(ctx, current), nil
+		}
+		resourceVersion = current.ResourceVersion
+
+		if sawEvent {
+			closedWithoutEvent = 0
+		} else {
+			closedWithoutEvent++
+		}
+		if closedWithoutEvent > maxWatchReestablish {
+			return 0, fmt.Errorf("watch for job %s closed %d times without progress", job.Name, closedWithoutEvent)
+		}
+
 		select {
 		case <-ctx.Done():
 			return 0, ctx.Err()
-		case event := <-watcher.ResultChan():
+		case <-time.After(watchRetryBackoff):
+		}
+	}
+}
+
+// drainJobWatch consumes events until the Job reaches a terminal state (done),
+// the context is canceled, a watch error occurs, or the channel closes
+// (done=false, err=nil). It reports whether any Job event was seen and keeps
+// resourceVersion at the latest observed value.
+func (r *K8sRunner) drainJobWatch(
+	ctx context.Context,
+	watcher watch.Interface,
+	resourceVersion *string,
+) (exitCode int, done, sawEvent bool, err error) {
+	for {
+		select {
+		case <-ctx.Done():
+			return 0, false, sawEvent, ctx.Err()
+		case event, ok := <-watcher.ResultChan():
+			if !ok {
+				return 0, false, sawEvent, nil
+			}
 			if event.Type == watch.Error {
-				return 0, fmt.Errorf("watch error: %v", event.Object)
+				return 0, false, sawEvent, fmt.Errorf("watch error: %v", event.Object)
 			}
 
-			job, ok := event.Object.(*batchv1.Job)
-			if !ok {
+			job, isJob := event.Object.(*batchv1.Job)
+			if !isJob {
 				continue
 			}
+			sawEvent = true
+			*resourceVersion = job.ResourceVersion
 
-			// Check if job has completed
-			if r.isJobComplete(job) {
-				exitCode := r.getJobExitCode(ctx, job)
-				return exitCode, nil
-			}
-
-			// Check if job has failed
-			if r.isJobFailed(job) {
-				exitCode := r.getJobExitCode(ctx, job)
-				return exitCode, nil
+			if r.isJobComplete(job) || r.isJobFailed(job) {
+				return r.getJobExitCode(ctx, job), true, sawEvent, nil
 			}
 		}
 	}
