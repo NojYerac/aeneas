@@ -74,12 +74,12 @@ var _ = Describe("HTTP Handlers", func() {
 					mock.AnythingOfType("*domain.Workflow"),
 				).Return(nil).Once()
 				reqBody := map[string]interface{}{
-					"name":        "Test Workflow",
-					"description": "A test workflow",
-					"steps": []map[string]interface{}{
+					keyName:       testWorkflowName,
+					"description": testWorkflowDescription,
+					keySteps: []map[string]interface{}{
 						{
-							"name":            "step1",
-							"image":           "alpine",
+							keyName:           stepName1,
+							"image":           testBaseImage,
 							"command":         []string{"echo"},
 							"args":            []string{"hello"},
 							"env":             map[string]string{"KEY": "value"},
@@ -101,8 +101,8 @@ var _ = Describe("HTTP Handlers", func() {
 				err := json.Unmarshal(w.Body.Bytes(), &resp)
 				Expect(err).NotTo(HaveOccurred())
 
-				Expect(resp["name"]).To(Equal("Test Workflow"))
-				Expect(resp["description"]).To(Equal("A test workflow"))
+				Expect(resp[keyName]).To(Equal(testWorkflowName))
+				Expect(resp["description"]).To(Equal(testWorkflowDescription))
 				Expect(resp["status"]).To(Equal("draft"))
 				Expect(resp["id"]).NotTo(BeEmpty())
 			})
@@ -111,8 +111,8 @@ var _ = Describe("HTTP Handlers", func() {
 		When("input is invalid", func() {
 			BeforeEach(func() {
 				reqBody := map[string]any{
-					"name":  "", // Invalid: empty name
-					"steps": []map[string]any{},
+					keyName:  "", // Invalid: empty name
+					keySteps: []map[string]any{},
 				}
 				body, err := json.Marshal(reqBody)
 				Expect(err).NotTo(HaveOccurred())
@@ -137,12 +137,12 @@ var _ = Describe("HTTP Handlers", func() {
 				expectedListOpts := domain.ListOptions{
 					Limit:   10,
 					Offset:  0,
-					OrderBy: "created_at DESC",
+					OrderBy: createdAtDesc,
 				}
 				workflowRepo.On("List", ctxMatcher, expectedListOpts).Return([]*domain.Workflow{
 					{ID: uuid.New(), Name: "Workflow 1", Status: domain.WorkflowActive},
-					{ID: uuid.New(), Name: "Workflow 2", Status: domain.WorkflowDraft},
-					{ID: uuid.New(), Name: "Workflow 3", Status: domain.WorkflowArchived},
+					{ID: uuid.New(), Name: workflowName2, Status: domain.WorkflowDraft},
+					{ID: uuid.New(), Name: workflowName3, Status: domain.WorkflowArchived},
 					{ID: uuid.New(), Name: "Workflow 4", Status: domain.WorkflowActive},
 					{ID: uuid.New(), Name: "Workflow 5", Status: domain.WorkflowDraft},
 				}, nil).Once()
@@ -166,11 +166,11 @@ var _ = Describe("HTTP Handlers", func() {
 				expectedListOpts := domain.ListOptions{
 					Limit:   2,
 					Offset:  1,
-					OrderBy: "created_at DESC",
+					OrderBy: createdAtDesc,
 				}
 				workflowRepo.On("List", ctxMatcher, expectedListOpts).Return([]*domain.Workflow{
-					{ID: uuid.New(), Name: "Workflow 2", Status: domain.WorkflowDraft},
-					{ID: uuid.New(), Name: "Workflow 3", Status: domain.WorkflowArchived},
+					{ID: uuid.New(), Name: workflowName2, Status: domain.WorkflowDraft},
+					{ID: uuid.New(), Name: workflowName3, Status: domain.WorkflowArchived},
 				}, nil).Once()
 
 				r = httptest.NewRequest(http.MethodGet, "/api/v1/workflows?limit=2&offset=1", http.NoBody)
@@ -193,8 +193,8 @@ var _ = Describe("HTTP Handlers", func() {
 			BeforeEach(func() {
 				wf := &domain.Workflow{
 					ID:          uuid.New(),
-					Name:        "Test Workflow",
-					Description: "A test workflow",
+					Name:        testWorkflowName,
+					Description: testWorkflowDescription,
 					Status:      domain.WorkflowActive,
 					CreatedAt:   time.Now(),
 					UpdatedAt:   time.Now(),
@@ -212,7 +212,7 @@ var _ = Describe("HTTP Handlers", func() {
 				Expect(err).NotTo(HaveOccurred())
 
 				Expect(resp["id"]).To(Equal(workflowID))
-				Expect(resp["name"]).To(Equal("Test Workflow"))
+				Expect(resp[keyName]).To(Equal(testWorkflowName))
 			})
 		})
 
@@ -244,8 +244,8 @@ var _ = Describe("HTTP Handlers", func() {
 			BeforeEach(func() {
 				wf = &domain.Workflow{
 					ID:          uuid.New(),
-					Name:        "Original Name",
-					Description: "Original Description",
+					Name:        originalName,
+					Description: originalDescription,
 					Status:      domain.WorkflowDraft,
 					CreatedAt:   time.Now(),
 					UpdatedAt:   time.Now(),
@@ -253,7 +253,7 @@ var _ = Describe("HTTP Handlers", func() {
 				workflowID = wf.ID.String()
 
 				reqBody := map[string]interface{}{
-					"name": newName,
+					keyName: newName,
 				}
 				body, _ := json.Marshal(reqBody)
 
@@ -271,22 +271,22 @@ var _ = Describe("HTTP Handlers", func() {
 				err := json.Unmarshal(w.Body.Bytes(), &resp)
 				Expect(err).NotTo(HaveOccurred())
 
-				Expect(resp["name"]).To(Equal(newName))
+				Expect(resp[keyName]).To(Equal(newName))
 			})
 		})
 		When("workflow is active", func() {
 			BeforeEach(func() {
 				wf = &domain.Workflow{
 					ID:          uuid.New(),
-					Name:        "Original Name",
-					Description: "Original Description",
+					Name:        originalName,
+					Description: originalDescription,
 					Status:      domain.WorkflowActive,
 					CreatedAt:   time.Now(),
 					UpdatedAt:   time.Now(),
 				}
 				workflowID = wf.ID.String()
 				reqBody := map[string]interface{}{
-					"name": newName,
+					keyName: newName,
 				}
 				body, _ := json.Marshal(reqBody)
 
@@ -317,10 +317,10 @@ var _ = Describe("HTTP Handlers", func() {
 			BeforeEach(func() {
 				workflowRepo.On("Get", ctxMatcher, workflowID).Return(&domain.Workflow{
 					ID:          uuid.MustParse(workflowID),
-					Name:        "Test Workflow",
-					Description: "Test",
+					Name:        testWorkflowName,
+					Description: testDescription,
 					Status:      domain.WorkflowDraft,
-					Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine"}},
+					Steps:       []domain.StepDefinition{{Name: stepName1, Image: testBaseImage}},
 					CreatedAt:   time.Now(),
 					UpdatedAt:   time.Now(),
 				}, nil).Once()
@@ -342,10 +342,10 @@ var _ = Describe("HTTP Handlers", func() {
 			BeforeEach(func() {
 				workflowRepo.On("Get", ctxMatcher, workflowID).Return(&domain.Workflow{
 					ID:          uuid.MustParse(workflowID),
-					Name:        "Test Workflow",
-					Description: "Test",
+					Name:        testWorkflowName,
+					Description: testDescription,
 					Status:      domain.WorkflowActive,
-					Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine"}},
+					Steps:       []domain.StepDefinition{{Name: stepName1, Image: testBaseImage}},
 					CreatedAt:   time.Now(),
 					UpdatedAt:   time.Now(),
 				}, nil).Once()
@@ -373,10 +373,10 @@ var _ = Describe("HTTP Handlers", func() {
 			BeforeEach(func() {
 				workflowRepo.On("Get", ctxMatcher, workflowID).Return(&domain.Workflow{
 					ID:          uuid.MustParse(workflowID),
-					Name:        "Test Workflow",
-					Description: "Test",
+					Name:        testWorkflowName,
+					Description: testDescription,
 					Status:      domain.WorkflowActive,
-					Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine"}},
+					Steps:       []domain.StepDefinition{{Name: stepName1, Image: testBaseImage}},
 					CreatedAt:   time.Now(),
 					UpdatedAt:   time.Now(),
 				}, nil).Once()
@@ -404,10 +404,10 @@ var _ = Describe("HTTP Handlers", func() {
 			BeforeEach(func() {
 				workflowRepo.On("Get", ctxMatcher, workflowID).Return(&domain.Workflow{
 					ID:          uuid.MustParse(workflowID),
-					Name:        "Test Workflow",
-					Description: "Test",
+					Name:        testWorkflowName,
+					Description: testDescription,
 					Status:      domain.WorkflowActive,
-					Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine"}},
+					Steps:       []domain.StepDefinition{{Name: stepName1, Image: testBaseImage}},
 					CreatedAt:   time.Now(),
 					UpdatedAt:   time.Now(),
 				}, nil).Once()
@@ -483,7 +483,7 @@ var _ = Describe("HTTP Handlers", func() {
 			stepExec := &domain.StepExecution{
 				ID:          uuid.New(),
 				ExecutionID: exec.ID,
-				StepName:    "step1",
+				StepName:    stepName1,
 				Status:      domain.StepExecutionRunning,
 				StartedAt:   &now,
 			}
@@ -502,7 +502,7 @@ var _ = Describe("HTTP Handlers", func() {
 			Expect(resp["id"]).To(Equal(executionID))
 			Expect(resp["status"]).To(Equal("running"))
 
-			steps, ok := resp["steps"].([]interface{})
+			steps, ok := resp[keySteps].([]interface{})
 			Expect(ok).To(BeTrue())
 			Expect(steps).To(HaveLen(1))
 		})

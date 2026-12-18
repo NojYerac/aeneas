@@ -42,10 +42,10 @@ var _ = Describe("WorkflowService", func() {
 		When("input is valid", func() {
 			BeforeEach(func() {
 				input = service.CreateWorkflowInput{
-					Name:        "Test Workflow",
+					Name:        testWorkflowName,
 					Description: "A test workflow",
 					Steps: []domain.StepDefinition{
-						{Name: "step1", Image: "alpine:latest"},
+						{Name: stepName1, Image: testImage},
 					},
 				}
 
@@ -78,7 +78,7 @@ var _ = Describe("WorkflowService", func() {
 		When("repository returns an error", func() {
 			BeforeEach(func() {
 				input = service.CreateWorkflowInput{
-					Name: "Test Workflow",
+					Name: testWorkflowName,
 				}
 				repo.On("Create", ctxMatcher, mock.AnythingOfType("*domain.Workflow")).Return(errors.New("database error")).Once()
 			})
@@ -103,7 +103,7 @@ var _ = Describe("WorkflowService", func() {
 				workflowID = uuid.New().String()
 				expectedWorkflow := &domain.Workflow{
 					ID:     uuid.MustParse(workflowID),
-					Name:   "Test Workflow",
+					Name:   testWorkflowName,
 					Status: domain.WorkflowDraft,
 				}
 				repo.On("Get", ctxMatcher, workflowID).Return(expectedWorkflow, nil).Once()
@@ -112,7 +112,7 @@ var _ = Describe("WorkflowService", func() {
 				Expect(err).ToNot(HaveOccurred())
 				Expect(workflow).NotTo(BeNil())
 				Expect(workflow.ID.String()).To(Equal(workflowID))
-				Expect(workflow.Name).To(Equal("Test Workflow"))
+				Expect(workflow.Name).To(Equal(testWorkflowName))
 				Expect(workflow.Status).To(Equal(domain.WorkflowDraft))
 			})
 		})
@@ -246,10 +246,10 @@ var _ = Describe("WorkflowService", func() {
 				workflowID = uuid.New().String()
 				existingWorkflow := &domain.Workflow{
 					ID:     uuid.MustParse(workflowID),
-					Name:   "Test Workflow",
+					Name:   testWorkflowName,
 					Status: domain.WorkflowDraft,
 					Steps: []domain.StepDefinition{
-						{Name: "step1", Image: "alpine:latest"},
+						{Name: stepName1, Image: testImage},
 					},
 				}
 				repo.On("Get", ctxMatcher, workflowID).Return(existingWorkflow, nil).Once()
@@ -267,7 +267,7 @@ var _ = Describe("WorkflowService", func() {
 				workflowID = uuid.New().String()
 				existingWorkflow := &domain.Workflow{
 					ID:     uuid.MustParse(workflowID),
-					Name:   "Test Workflow",
+					Name:   testWorkflowName,
 					Status: domain.WorkflowDraft,
 					Steps:  []domain.StepDefinition{},
 				}
@@ -286,10 +286,10 @@ var _ = Describe("WorkflowService", func() {
 				workflowID = uuid.New().String()
 				existingWorkflow := &domain.Workflow{
 					ID:     uuid.MustParse(workflowID),
-					Name:   "Test Workflow",
+					Name:   testWorkflowName,
 					Status: domain.WorkflowArchived,
 					Steps: []domain.StepDefinition{
-						{Name: "step1", Image: "alpine:latest"},
+						{Name: stepName1, Image: testImage},
 					},
 				}
 				repo.On("Get", ctxMatcher, workflowID).Return(existingWorkflow, nil).Once()
@@ -331,7 +331,7 @@ var _ = Describe("WorkflowService", func() {
 				workflowID = uuid.New().String()
 				existingWorkflow := &domain.Workflow{
 					ID:     uuid.MustParse(workflowID),
-					Name:   "Test Workflow",
+					Name:   testWorkflowName,
 					Status: domain.WorkflowActive,
 				}
 				repo.On("Get", ctxMatcher, workflowID).Return(existingWorkflow, nil).Once()

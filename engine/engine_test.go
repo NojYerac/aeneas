@@ -41,9 +41,9 @@ var _ = Describe("Engine", func() {
 			ID:   uuid.New(),
 			Name: "test-workflow",
 			Steps: []domain.StepDefinition{
-				{Name: "step1", Image: "alpine:latest", Command: []string{"echo"}, Args: []string{"hello"}},
-				{Name: "step2", Image: "alpine:latest", Command: []string{"echo"}, Args: []string{"world"}},
-				{Name: "step3", Image: "alpine:latest", Command: []string{"echo"}, Args: []string{"done"}},
+				{Name: stepName1, Image: testImage, Command: []string{cmdEcho}, Args: []string{"hello"}},
+				{Name: stepName2, Image: testImage, Command: []string{cmdEcho}, Args: []string{"world"}},
+				{Name: stepName3, Image: testImage, Command: []string{cmdEcho}, Args: []string{"done"}},
 			},
 			Status: domain.WorkflowActive,
 		}
@@ -106,9 +106,9 @@ var _ = Describe("Engine", func() {
 			BeforeEach(func() {
 				// Configure runner to return success for all steps
 				run.results = map[string]*runner.Result{
-					"step1": {ExitCode: 0},
-					"step2": {ExitCode: 0},
-					"step3": {ExitCode: 0},
+					stepName1: {ExitCode: 0},
+					stepName2: {ExitCode: 0},
+					stepName3: {ExitCode: 0},
 				}
 			})
 
@@ -152,9 +152,9 @@ var _ = Describe("Engine", func() {
 			BeforeEach(func() {
 				// Configure runner: step1 succeeds, step2 fails
 				run.results = map[string]*runner.Result{
-					"step1": {ExitCode: 0},
-					"step2": {ExitCode: 1, Error: fmt.Errorf("step failed")},
-					"step3": {ExitCode: 0},
+					stepName1: {ExitCode: 0},
+					stepName2: {ExitCode: 1, Error: fmt.Errorf("step failed")},
+					stepName3: {ExitCode: 0},
 				}
 			})
 
@@ -187,11 +187,11 @@ var _ = Describe("Engine", func() {
 				var step1, step2, step3 *domain.StepExecution
 				for _, step := range steps {
 					switch step.StepName {
-					case "step1":
+					case stepName1:
 						step1 = step
-					case "step2":
+					case stepName2:
 						step2 = step
-					case "step3":
+					case stepName3:
 						step3 = step
 					}
 				}
@@ -207,9 +207,9 @@ var _ = Describe("Engine", func() {
 				// Configure runner with delay to allow cancellation
 				run.delay = 100 * time.Millisecond
 				run.results = map[string]*runner.Result{
-					"step1": {ExitCode: 0},
-					"step2": {ExitCode: 0},
-					"step3": {ExitCode: 0},
+					stepName1: {ExitCode: 0},
+					stepName2: {ExitCode: 0},
+					stepName3: {ExitCode: 0},
 				}
 			})
 
@@ -291,9 +291,9 @@ var _ = Describe("Engine", func() {
 			// Configure runner with delay to verify serial processing
 			run.delay = 100 * time.Millisecond
 			run.results = map[string]*runner.Result{
-				"step1": {ExitCode: 0},
-				"step2": {ExitCode: 0},
-				"step3": {ExitCode: 0},
+				stepName1: {ExitCode: 0},
+				stepName2: {ExitCode: 0},
+				stepName3: {ExitCode: 0},
 			}
 
 			err = eng.Start(ctx)

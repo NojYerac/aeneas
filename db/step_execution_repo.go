@@ -59,7 +59,7 @@ func (r *StepExecutionRepository) Create(ctx context.Context, stepExecution *dom
 	stepExecution.ID = uuid.New()
 
 	query := sq.Insert("step_executions").
-		Columns("id", "execution_id", "step_name", "status", "started_at", "finished_at", "exit_code", "error").
+		Columns(colID, "execution_id", "step_name", "status", "started_at", "finished_at", "exit_code", "error").
 		Values(
 			stepExecution.ID.String(),
 			stepExecution.ExecutionID.String(),
@@ -100,7 +100,7 @@ func (r *StepExecutionRepository) ListByExecution(
 		return nil, err
 	}
 
-	query := sq.Select("id", "execution_id", "step_name", "status", "started_at", "finished_at", "exit_code", "error").
+	query := sq.Select(colID, "execution_id", "step_name", "status", "started_at", "finished_at", "exit_code", "error").
 		From("step_executions").
 		Where(sq.Eq{"execution_id": parsedExecutionID.String()}).
 		OrderBy("created_at ASC").
@@ -143,13 +143,13 @@ func (r *StepExecutionRepository) UpdateStatus(
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		r.logger.WithError(err).WithField("id", id).Error("invalid step execution ID")
+		r.logger.WithError(err).WithField(colID, id).Error("invalid step execution ID")
 		return err
 	}
 
 	query := sq.Update("step_executions").
 		Set("status", string(status)).
-		Where(sq.Eq{"id": parsedID.String()}).
+		Where(sq.Eq{colID: parsedID.String()}).
 		PlaceholderFormat(r.ph)
 
 	if exitCode != nil {
@@ -164,7 +164,7 @@ func (r *StepExecutionRepository) UpdateStatus(
 
 	result, err := r.db.Exec(ctx, querySQL, args...)
 	if err != nil {
-		r.logger.WithError(err).WithField("id", id).Error("failed to update step execution status")
+		r.logger.WithError(err).WithField(colID, id).Error("failed to update step execution status")
 		return err
 	}
 

@@ -42,7 +42,7 @@ var _ = Describe("LocalRunner", func() {
 			It("should execute and return exit code 0", func() {
 				step := &domain.StepDefinition{
 					Name:           "test-echo",
-					Image:          "alpine:latest",
+					Image:          testImage,
 					Command:        []string{"echo"},
 					Args:           []string{"hello world"},
 					Env:            nil,
@@ -61,9 +61,9 @@ var _ = Describe("LocalRunner", func() {
 			It("should return non-zero exit code", func() {
 				step := &domain.StepDefinition{
 					Name:           "test-fail",
-					Image:          "alpine:latest",
-					Command:        []string{"sh"},
-					Args:           []string{"-c", "exit 42"},
+					Image:          testImage,
+					Command:        []string{shellCommand},
+					Args:           []string{shellFlagC, "exit 42"},
 					Env:            nil,
 					TimeoutSeconds: 30,
 				}
@@ -81,7 +81,7 @@ var _ = Describe("LocalRunner", func() {
 
 				step := &domain.StepDefinition{
 					Name:           "test-timeout",
-					Image:          "alpine:latest",
+					Image:          testImage,
 					Command:        []string{"sleep"},
 					Args:           []string{"30"},
 					TimeoutSeconds: 1,
@@ -102,9 +102,9 @@ var _ = Describe("LocalRunner", func() {
 
 				step := &domain.StepDefinition{
 					Name:    "test-env",
-					Image:   "alpine:latest",
-					Command: []string{"sh"},
-					Args:    []string{"-c", "echo $TEST_VAR"},
+					Image:   testImage,
+					Command: []string{shellCommand},
+					Args:    []string{shellFlagC, "echo $TEST_VAR"},
 					Env: map[string]string{
 						"TEST_VAR": "test_value",
 					},
