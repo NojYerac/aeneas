@@ -51,7 +51,7 @@ Docker-based implementation that executes steps in containers:
 - **Purpose**: Production execution of workflow steps on local machines
 - **Requirements**:
   - Docker daemon running and accessible
-  - Docker SDK for Go (`github.com/docker/docker`)
+  - Docker SDK for Go (`github.com/moby/moby/client`, `github.com/moby/moby/api`)
   - Go 1.25+ (due to project requirements)
 
 ### K8sRunner (`runner/k8s/`)
@@ -189,7 +189,7 @@ The K8sRunner unit tests use fake Kubernetes clientsets and verify:
 - `github.com/onsi/gomega`: Test matchers
 
 ### LocalRunner
-- `github.com/docker/docker` (v27.5.1+): Docker SDK for container operations
+- `github.com/moby/moby/client` (v0.6.4+) and `github.com/moby/moby/api` (v1.57.1+): Docker SDK for container operations
 
 ### K8sRunner
 - `k8s.io/client-go` (v0.32.3+): Kubernetes client library

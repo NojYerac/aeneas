@@ -7,10 +7,9 @@ import (
 	"io"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/client"
-	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 	"github.com/nojyerac/aeneas/domain"
 	"github.com/nojyerac/aeneas/runner"
 	"github.com/sirupsen/logrus"
@@ -26,7 +25,7 @@ type LocalRunner struct {
 
 // NewLocalRunner creates a new LocalRunner instance
 func NewLocalRunner(logger logrus.FieldLogger) (*LocalRunner, error) {
-	cli, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	cli, err := client.New(client.FromEnv)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create docker client: %w", err)
 	}
@@ -61,7 +60,7 @@ func (r *LocalRunner) Execute(ctx context.Context, step *domain.StepDefinition) 
 	}
 
 	// Create container
-	resp, err := r.client.ContainerCreate(ctx, config, nil, nil, nil, "")
+	resp, err := r.client.ContainerCreate(ctx, client.ContainerCreateOptions{Config: config})
 	if err != nil {
 		return &runner.Result{
 			Error: fmt.Errorf("failed to create container: %w", err),
@@ -73,28 +72,31 @@ func (r *LocalRunner) Execute(ctx context.Context, step *domain.StepDefinition) 
 	defer func() {
 		removeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if err := r.client.ContainerRemove(removeCtx, containerID, container.RemoveOptions{Force: true}); err != nil {
+		_, err := r.client.ContainerRemove(removeCtx, containerID, client.ContainerRemoveOptions{Force: true})
+		if err != nil {
 			r.logger.WithError(err).WithField("container_id", containerID).Warn("Failed to remove container")
 		}
 	}()
 
 	// Start container
-	if err := r.client.ContainerStart(ctx, containerID, container.StartOptions{}); err != nil {
+	if _, err := r.client.ContainerStart(ctx, containerID, client.ContainerStartOptions{}); err != nil {
 		return &runner.Result{
 			Error: fmt.Errorf("failed to start container: %w", err),
 		}
 	}
 
 	// Wait for container to finish
-	statusCh, errCh := r.client.ContainerWait(ctx, containerID, container.WaitConditionNotRunning)
+	waitRes := r.client.ContainerWait(ctx, containerID, client.ContainerWaitOptions{
+		Condition: container.WaitConditionNotRunning,
+	})
 	select {
-	case err := <-errCh:
+	case err := <-waitRes.Error:
 		if err != nil {
 			return &runner.Result{
 				Error: fmt.Errorf("error waiting for container: %w", err),
 			}
 		}
-	case status := <-statusCh:
+	case status := <-waitRes.Result:
 		// Get container logs
 		logs, err := r.captureLogs(ctx, containerID)
 		if err != nil {
@@ -122,7 +124,7 @@ func (r *LocalRunner) ensureImage(ctx context.Context, imageName string) error {
 	}
 
 	r.logger.WithField("image", imageName).Info("Pulling image")
-	reader, err := r.client.ImagePull(ctx, imageName, image.PullOptions{})
+	reader, err := r.client.ImagePull(ctx, imageName, client.ImagePullOptions{})
 	if err != nil {
 		return err
 	}
@@ -135,7 +137,7 @@ func (r *LocalRunner) ensureImage(ctx context.Context, imageName string) error {
 
 // captureLogs retrieves container logs (stdout + stderr combined)
 func (r *LocalRunner) captureLogs(ctx context.Context, containerID string) (string, error) {
-	logs, err := r.client.ContainerLogs(ctx, containerID, container.LogsOptions{
+	logs, err := r.client.ContainerLogs(ctx, containerID, client.ContainerLogsOptions{
 		ShowStdout: true,
 		ShowStderr: true,
 	})
