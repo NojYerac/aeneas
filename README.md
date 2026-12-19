@@ -127,6 +127,22 @@ Workflow orchestration has well-defined entities (workflows, executions, steps) 
 
 ---
 
+## Authentication and authorization
+
+Aeneas does not authenticate its callers. To keep the microservices as small as possible, a single auth service checks credentials on each incoming request and adds a signed JWT before routing the request to the service that handles it.
+
+This arrangement has three consequences:
+
+- **Aeneas does not implement credential checking, user management or API keys.** Those concerns belong to the auth service.
+- **Aeneas is meant to run behind the auth service and must not be exposed to clients directly.** The workflow API accepts the image, command, args and env for each step (see `transport/http/http.go` for the HTTP routes and `transport/rpc/rpc.go` for the gRPC services), and the Kubernetes runner (`runner/k8s/runner.go`) turns those steps into Kubernetes Jobs. Reachability should therefore be limited to the auth service, for example with a cluster-internal Service and a NetworkPolicy.
+- **The signed JWT that the auth service adds is the contract between the auth service and Aeneas.**
+
+The following parts of this design are not yet specified:
+
+- How Aeneas consumes the JWT, including signature verification and claims-based authorization.
+- The name and location of the auth service.
+- How the signing key is distributed to the auth service and to Aeneas.
+
 ## Project Structure
 
 ```
