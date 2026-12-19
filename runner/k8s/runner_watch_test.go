@@ -2,6 +2,7 @@ package k8s_test
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -51,6 +52,16 @@ var _ = Describe("K8sRunner with a closed watch channel", func() {
 		return done
 	}
 
+	completedJob := func() *batchv1.Job {
+		return &batchv1.Job{
+			Status: batchv1.JobStatus{
+				Conditions: []batchv1.JobCondition{
+					{Type: batchv1.JobComplete, Status: corev1.ConditionTrue},
+				},
+			},
+		}
+	}
+
 	It("returns an error instead of hanging when the watch is already stopped", func() {
 		fw := watch.NewFake()
 		fw.Stop()
@@ -63,6 +74,7 @@ var _ = Describe("K8sRunner with a closed watch channel", func() {
 		var res *runner.Result
 		Eventually(done, 15*time.Second).Should(Receive(&res))
 		Expect(res.Error).To(HaveOccurred())
+		Expect(res.Error.Error()).To(ContainSubstring("without progress"))
 	})
 
 	It("reports success when the job completed while the watch was closed", func() {
@@ -71,15 +83,8 @@ var _ = Describe("K8sRunner with a closed watch channel", func() {
 		fakeClient.PrependWatchReactor("jobs", func(_ k8stesting.Action) (bool, watch.Interface, error) {
 			return true, fw, nil
 		})
-		completed := &batchv1.Job{
-			Status: batchv1.JobStatus{
-				Conditions: []batchv1.JobCondition{
-					{Type: batchv1.JobComplete, Status: corev1.ConditionTrue},
-				},
-			},
-		}
 		fakeClient.PrependReactor("get", "jobs", func(_ k8stesting.Action) (bool, runtime.Object, error) {
-			return true, completed, nil
+			return true, completedJob(), nil
 		})
 
 		done := runExecute()
@@ -87,5 +92,32 @@ var _ = Describe("K8sRunner with a closed watch channel", func() {
 		var res *runner.Result
 		Eventually(done, 15*time.Second).Should(Receive(&res))
 		Expect(res.Error).NotTo(HaveOccurred())
+	})
+
+	It("keeps waiting through several event-less closes and succeeds on completion", func() {
+		const quietCloses = 3
+		var mu sync.Mutex
+		watches := 0
+		fakeClient.PrependWatchReactor("jobs", func(_ k8stesting.Action) (bool, watch.Interface, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			watches++
+			fw := watch.NewFakeWithChanSize(1, false)
+			if watches <= quietCloses {
+				fw.Stop()
+				return true, fw, nil
+			}
+			fw.Add(completedJob())
+			return true, fw, nil
+		})
+
+		done := runExecute()
+
+		var res *runner.Result
+		Eventually(done, 15*time.Second).Should(Receive(&res))
+		Expect(res.Error).NotTo(HaveOccurred())
+		mu.Lock()
+		defer mu.Unlock()
+		Expect(watches).To(Equal(quietCloses + 1))
 	})
 })

@@ -278,13 +278,16 @@ func (r *K8sRunner) buildJob(jobName, executionID string, step *domain.StepDefin
 }
 
 const (
-	// maxWatchReestablish bounds how many times a closed watch is re-established
-	// in a row without seeing a job event before the runner gives up.
+	// maxWatchReestablish bounds how many failed re-establishments in a row
+	// (watch closed quickly with no Job event) before the runner gives up.
 	maxWatchReestablish = 5
+	// watchStableInterval is how long a watch must stay open to count as a
+	// healthy watch; a normal API server timeout after this long resets the
+	// failure count.
+	watchStableInterval = 30 * time.Second
+	// watchRetryBackoff is the pause before re-establishing a closed watch.
+	watchRetryBackoff = 500 * time.Millisecond
 )
-
-// watchRetryBackoff is the pause before re-establishing a closed watch.
-var watchRetryBackoff = 500 * time.Millisecond
 
 // watchJobCompletion watches a Job until it completes or fails. If the watch
 // channel closes (API server watch timeout or Stop), the Job is re-read so a
@@ -292,9 +295,10 @@ var watchRetryBackoff = 500 * time.Millisecond
 // from the latest ResourceVersion.
 func (r *K8sRunner) watchJobCompletion(ctx context.Context, job *batchv1.Job) (int, error) {
 	resourceVersion := job.ResourceVersion
-	closedWithoutEvent := 0
+	failedReestablish := 0
 
 	for {
+		watchStarted := time.Now()
 		watcher, err := r.client.BatchV1().Jobs(r.namespace).Watch(ctx, metav1.ListOptions{
 			FieldSelector:   fmt.Sprintf("metadata.name=%s", job.Name),
 			Watch:           true,
@@ -306,6 +310,7 @@ func (r *K8sRunner) watchJobCompletion(ctx context.Context, job *batchv1.Job) (i
 
 		exitCode, done, sawEvent, err := r.drainJobWatch(ctx, watcher, &resourceVersion)
 		watcher.Stop()
+		healthy := sawEvent || time.Since(watchStarted) >= watchStableInterval
 		if done || err != nil {
 			return exitCode, err
 		}
@@ -320,13 +325,13 @@ func (r *K8sRunner) watchJobCompletion(ctx context.Context, job *batchv1.Job) (i
 		}
 		resourceVersion = current.ResourceVersion
 
-		if sawEvent {
-			closedWithoutEvent = 0
+		if healthy {
+			failedReestablish = 0
 		} else {
-			closedWithoutEvent++
+			failedReestablish++
 		}
-		if closedWithoutEvent > maxWatchReestablish {
-			return 0, fmt.Errorf("watch for job %s closed %d times without progress", job.Name, closedWithoutEvent)
+		if failedReestablish > maxWatchReestablish {
+			return 0, fmt.Errorf("watch for job %s closed %d times in a row without progress", job.Name, failedReestablish)
 		}
 
 		select {
