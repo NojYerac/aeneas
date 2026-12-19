@@ -105,6 +105,16 @@ func (r *Routes) writeJSON(w http.ResponseWriter, status int, data interface{}) 
 	}
 }
 
+// writeDecodeError maps a decodeJSON failure to 413 when the body exceeded the size cap, else 422.
+func (r *Routes) writeDecodeError(w http.ResponseWriter, err error) {
+	var maxErr *http.MaxBytesError
+	if errors.As(err, &maxErr) {
+		r.writeError(w, http.StatusRequestEntityTooLarge, "request body too large", "REQUEST_TOO_LARGE")
+		return
+	}
+	r.writeError(w, http.StatusUnprocessableEntity, err.Error(), "VALIDATION_ERROR")
+}
+
 func (r *Routes) writeError(w http.ResponseWriter, status int, message, code string) {
 	r.writeJSON(w, status, ErrorResponse{
 		Error: message,
@@ -130,7 +140,42 @@ func (r *Routes) handleServiceError(w http.ResponseWriter, err error) {
 	r.writeError(w, http.StatusInternalServerError, "Internal server error", "INTERNAL_ERROR")
 }
 
-func (r *Routes) decodeJSON(req *http.Request, v interface{}) error {
+// maxRequestBodyBytes caps the size of any JSON request body.
+const maxRequestBodyBytes = 1 << 20 // 1 MiB
+
+// Pagination bounds for list endpoints.
+const (
+	defaultPageLimit = 10
+	maxPageLimit     = 100
+)
+
+// parsePagination validates the limit and offset query parameters.
+// Absent parameters get defaults; malformed or out-of-range values are rejected.
+func parsePagination(req *http.Request) (limit, offset int, err error) {
+	limit = defaultPageLimit
+	offset = 0
+
+	if limitStr := req.URL.Query().Get("limit"); limitStr != "" {
+		parsed, parseErr := strconv.Atoi(limitStr)
+		if parseErr != nil || parsed < 1 || parsed > maxPageLimit {
+			return 0, 0, fmt.Errorf("limit must be an integer between 1 and %d", maxPageLimit)
+		}
+		limit = parsed
+	}
+
+	if offsetStr := req.URL.Query().Get("offset"); offsetStr != "" {
+		parsed, parseErr := strconv.Atoi(offsetStr)
+		if parseErr != nil || parsed < 0 {
+			return 0, 0, fmt.Errorf("offset must be a non-negative integer")
+		}
+		offset = parsed
+	}
+
+	return limit, offset, nil
+}
+
+func (r *Routes) decodeJSON(w http.ResponseWriter, req *http.Request, v interface{}) error {
+	req.Body = http.MaxBytesReader(w, req.Body, maxRequestBodyBytes)
 	if err := json.NewDecoder(req.Body).Decode(v); err != nil {
 		return fmt.Errorf("failed to decode JSON: %w", err)
 	}
@@ -198,8 +243,8 @@ func executionToResponse(e *domain.Execution, steps []*domain.StepExecution) Exe
 
 func (r *Routes) CreateWorkflow(w http.ResponseWriter, req *http.Request) {
 	var createReq CreateWorkflowRequest
-	if err := r.decodeJSON(req, &createReq); err != nil {
-		r.writeError(w, http.StatusUnprocessableEntity, err.Error(), "VALIDATION_ERROR")
+	if err := r.decodeJSON(w, req, &createReq); err != nil {
+		r.writeDecodeError(w, err)
 		return
 	}
 
@@ -219,19 +264,10 @@ func (r *Routes) CreateWorkflow(w http.ResponseWriter, req *http.Request) {
 }
 
 func (r *Routes) ListWorkflows(w http.ResponseWriter, req *http.Request) {
-	limit := 10
-	offset := 0
-
-	if limitStr := req.URL.Query().Get("limit"); limitStr != "" {
-		if parsed, err := strconv.Atoi(limitStr); err == nil {
-			limit = parsed
-		}
-	}
-
-	if offsetStr := req.URL.Query().Get("offset"); offsetStr != "" {
-		if parsed, err := strconv.Atoi(offsetStr); err == nil {
-			offset = parsed
-		}
+	limit, offset, err := parsePagination(req)
+	if err != nil {
+		r.writeError(w, http.StatusBadRequest, err.Error(), "VALIDATION_ERROR")
+		return
 	}
 
 	workflows, err := r.workflowSvc.List(req.Context(), limit, offset)
@@ -264,8 +300,8 @@ func (r *Routes) UpdateWorkflow(w http.ResponseWriter, req *http.Request) {
 	id := req.PathValue("id")
 
 	var updateReq UpdateWorkflowRequest
-	if err := r.decodeJSON(req, &updateReq); err != nil {
-		r.writeError(w, http.StatusUnprocessableEntity, err.Error(), "VALIDATION_ERROR")
+	if err := r.decodeJSON(w, req, &updateReq); err != nil {
+		r.writeDecodeError(w, err)
 		return
 	}
 
@@ -323,19 +359,10 @@ func (r *Routes) TriggerExecution(w http.ResponseWriter, req *http.Request) {
 func (r *Routes) ListExecutions(w http.ResponseWriter, req *http.Request) {
 	workflowID := req.PathValue("id")
 
-	limit := 10
-	offset := 0
-
-	if limitStr := req.URL.Query().Get("limit"); limitStr != "" {
-		if parsed, err := strconv.Atoi(limitStr); err == nil {
-			limit = parsed
-		}
-	}
-
-	if offsetStr := req.URL.Query().Get("offset"); offsetStr != "" {
-		if parsed, err := strconv.Atoi(offsetStr); err == nil {
-			offset = parsed
-		}
+	limit, offset, err := parsePagination(req)
+	if err != nil {
+		r.writeError(w, http.StatusBadRequest, err.Error(), "VALIDATION_ERROR")
+		return
 	}
 
 	executions, err := r.executionSvc.ListByWorkflow(req.Context(), workflowID, limit, offset)

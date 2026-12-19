@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -187,6 +188,50 @@ var _ = Describe("HTTP Handlers", func() {
 			})
 		})
 	})
+	Describe("GET /api/v1/workflows pagination validation", func() {
+		for _, query := range []string{"limit=0", "limit=-1", "limit=abc", "limit=101", "offset=-1", "offset=x"} {
+			query := query
+			When("query is "+query, func() {
+				BeforeEach(func() {
+					r = httptest.NewRequest(http.MethodGet, "/api/v1/workflows?"+query, http.NoBody)
+				})
+
+				It("returns 400 without querying the repository", func() {
+					Expect(w.Code).To(Equal(http.StatusBadRequest))
+				})
+			})
+		}
+
+		When("limit is at the maximum of 100", func() {
+			BeforeEach(func() {
+				workflowRepo.On("List", ctxMatcher, domain.ListOptions{
+					Limit:   100,
+					Offset:  0,
+					OrderBy: createdAtDesc,
+				}).Return([]*domain.Workflow{}, nil).Once()
+
+				r = httptest.NewRequest(http.MethodGet, "/api/v1/workflows?limit=100", http.NoBody)
+			})
+
+			It("returns 200", func() {
+				Expect(w.Code).To(Equal(http.StatusOK))
+			})
+		})
+	})
+
+	Describe("request body size limit", func() {
+		When("POST body exceeds 1 MiB", func() {
+			BeforeEach(func() {
+				big := `{"name":"` + strings.Repeat("a", 2<<20) + `"}`
+				r = httptest.NewRequest(http.MethodPost, "/api/v1/workflows", strings.NewReader(big))
+			})
+
+			It("returns 413", func() {
+				Expect(w.Code).To(Equal(http.StatusRequestEntityTooLarge))
+			})
+		})
+	})
+
 	Describe("GET /api/v1/workflows/{id}", func() {
 		var workflowID string
 		When("workflow exists", func() {
