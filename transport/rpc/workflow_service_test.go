@@ -46,7 +46,7 @@ var _ = Describe("WorkflowService", func() {
 					Return(&domain.Workflow{
 						ID:     uuid.MustParse(req.GetWorkflowId()),
 						Status: domain.WorkflowDraft,
-						Steps:  []domain.StepDefinition{{Name: "step-one"}},
+						Steps:  []domain.StepDefinition{{Name: stepNameOne}},
 					}, nil)
 				mockRepo.On("Update", ctxMatcher, mock.AnythingOfType("*domain.Workflow")).Return(nil)
 			})
@@ -93,11 +93,11 @@ var _ = Describe("WorkflowService", func() {
 		})
 		When("the input is valid", func() {
 			BeforeEach(func() {
-				desc := "A workflow for testing"
+				desc := workflowDescription
 				req = &pb.CreateWorkflowRequest{
-					Name:        "Test Workflow",
+					Name:        testWorkflowName,
 					Description: &desc,
-					Steps:       []*pb.StepDefinition{{Name: "step-one"}},
+					Steps:       []*pb.StepDefinition{{Name: stepNameOne}},
 				}
 				mockRepo.
 					On("Create", ctxMatcher, mock.AnythingOfType("*domain.Workflow")).
@@ -125,21 +125,21 @@ var _ = Describe("WorkflowService", func() {
 					On("Get", ctxMatcher, req.GetWorkflowId()).
 					Return(&domain.Workflow{
 						ID:          uuid.MustParse(req.GetWorkflowId()),
-						Name:        "Test Workflow",
-						Description: "A workflow for testing",
+						Name:        testWorkflowName,
+						Description: workflowDescription,
 						Status:      domain.WorkflowDraft,
-						Steps:       []domain.StepDefinition{{Name: "step-one"}},
+						Steps:       []domain.StepDefinition{{Name: stepNameOne}},
 					}, nil)
 			})
 			It("should return the workflow", func() {
 				Expect(err).ToNot(HaveOccurred())
 				Expect(res).ToNot(BeNil())
 				Expect(res.GetId()).To(Equal(req.GetWorkflowId()))
-				Expect(res.GetName()).To(Equal("Test Workflow"))
-				Expect(res.GetDescription()).To(Equal("A workflow for testing"))
+				Expect(res.GetName()).To(Equal(testWorkflowName))
+				Expect(res.GetDescription()).To(Equal(workflowDescription))
 				Expect(res.GetStatus()).To(Equal(pb.WorkflowStatus_WORKFLOW_STATUS_INACTIVE))
 				Expect(res.GetSteps()).To(HaveLen(1))
-				Expect(res.GetSteps()[0].GetName()).To(Equal("step-one"))
+				Expect(res.GetSteps()[0].GetName()).To(Equal(stepNameOne))
 			})
 		})
 	})
@@ -165,7 +165,7 @@ var _ = Describe("WorkflowService", func() {
 							Name:        "Workflow One",
 							Description: "First workflow",
 							Status:      domain.WorkflowDraft,
-							Steps:       []domain.StepDefinition{{Name: "step-one"}},
+							Steps:       []domain.StepDefinition{{Name: stepNameOne}},
 						},
 						{
 							ID:          uuid.New(),
@@ -200,10 +200,10 @@ var _ = Describe("WorkflowService", func() {
 				}
 				mockRepo.On("Get", ctxMatcher, req.GetWorkflowId()).Return(&domain.Workflow{
 					ID:          uuid.MustParse(req.GetWorkflowId()),
-					Name:        "Test Workflow",
-					Description: "A workflow for testing",
+					Name:        testWorkflowName,
+					Description: workflowDescription,
 					Status:      domain.WorkflowDraft,
-					Steps:       []domain.StepDefinition{{Name: "step-one"}},
+					Steps:       []domain.StepDefinition{{Name: stepNameOne}},
 				}, nil)
 				mockRepo.On("Update", ctxMatcher, mock.AnythingOfType("*domain.Workflow")).Return(nil)
 			})

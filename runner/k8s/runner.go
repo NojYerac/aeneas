@@ -26,6 +26,15 @@ const (
 	jobCleanupRetentionSec = 300 // 5 minutes
 )
 
+// Label keys and values set on Jobs and their pods, and the step container name.
+const (
+	appLabelValue     = "aeneas"
+	labelApp          = "app"
+	labelExecutionID  = "execution-id"
+	labelStepName     = "step-name"
+	stepContainerName = "step"
+)
+
 // Config holds configuration for the K8sRunner
 type Config struct {
 	// Namespace to create Jobs in (default: "aeneas")
@@ -232,9 +241,9 @@ func (r *K8sRunner) buildJob(jobName, executionID string, step *domain.StepDefin
 			Name:      jobName,
 			Namespace: r.namespace,
 			Labels: map[string]string{
-				"app":          "aeneas",
-				"execution-id": executionID,
-				"step-name":    step.Name,
+				labelApp:         appLabelValue,
+				labelExecutionID: executionID,
+				labelStepName:    step.Name,
 			},
 		},
 		Spec: batchv1.JobSpec{
@@ -244,16 +253,16 @@ func (r *K8sRunner) buildJob(jobName, executionID string, step *domain.StepDefin
 			Template: corev1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{
 					Labels: map[string]string{
-						"app":          "aeneas",
-						"execution-id": executionID,
-						"step-name":    step.Name,
+						labelApp:         appLabelValue,
+						labelExecutionID: executionID,
+						labelStepName:    step.Name,
 					},
 				},
 				Spec: corev1.PodSpec{
 					RestartPolicy: corev1.RestartPolicyNever,
 					Containers: []corev1.Container{
 						{
-							Name:    "step",
+							Name:    stepContainerName,
 							Image:   step.Image,
 							Command: command,
 							Args:    args,
@@ -345,7 +354,7 @@ func (r *K8sRunner) getJobExitCode(ctx context.Context, job *batchv1.Job) int {
 	// Check container status for exit code
 	for i := 0; i < len(pod.Status.ContainerStatuses); i++ {
 		containerStatus := pod.Status.ContainerStatuses[i]
-		if containerStatus.Name == "step" {
+		if containerStatus.Name == stepContainerName {
 			if containerStatus.State.Terminated != nil {
 				return int(containerStatus.State.Terminated.ExitCode)
 			}
@@ -380,7 +389,7 @@ func (r *K8sRunner) getPodLogs(ctx context.Context, podName string) (string, err
 	time.Sleep(1 * time.Second)
 
 	logOptions := &corev1.PodLogOptions{
-		Container: "step",
+		Container: stepContainerName,
 	}
 
 	req := r.client.CoreV1().Pods(r.namespace).GetLogs(podName, logOptions)

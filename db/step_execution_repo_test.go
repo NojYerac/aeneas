@@ -32,9 +32,9 @@ var _ = Describe("StepExecutionRepository", func() {
 
 		// Create a test workflow and execution
 		workflow := &domain.Workflow{
-			Name:        "Test Workflow",
+			Name:        testWorkflowName,
 			Description: "For testing step executions",
-			Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine:latest"}},
+			Steps:       []domain.StepDefinition{{Name: stepName1, Image: testImage}},
 			Status:      domain.WorkflowActive,
 		}
 		err := workflowRepo.Create(ctx, workflow)
@@ -59,7 +59,7 @@ var _ = Describe("StepExecutionRepository", func() {
 		It("should create a new step execution", func() {
 			stepExecution := &domain.StepExecution{
 				ExecutionID: testExecutionID,
-				StepName:    "build",
+				StepName:    stepBuild,
 				Status:      domain.StepExecutionPending,
 			}
 
@@ -72,7 +72,7 @@ var _ = Describe("StepExecutionRepository", func() {
 			now := time.Now().UTC()
 			stepExecution := &domain.StepExecution{
 				ExecutionID: testExecutionID,
-				StepName:    "test",
+				StepName:    stepTest,
 				Status:      domain.StepExecutionRunning,
 				StartedAt:   &now,
 			}
@@ -90,7 +90,7 @@ var _ = Describe("StepExecutionRepository", func() {
 			exitCode := 0
 			stepExecution := &domain.StepExecution{
 				ExecutionID: testExecutionID,
-				StepName:    "deploy",
+				StepName:    stepDeploy,
 				Status:      domain.StepExecutionSucceeded,
 				ExitCode:    &exitCode,
 			}
@@ -108,7 +108,7 @@ var _ = Describe("StepExecutionRepository", func() {
 		It("should create step execution with error message", func() {
 			stepExecution := &domain.StepExecution{
 				ExecutionID: testExecutionID,
-				StepName:    "lint",
+				StepName:    stepLint,
 				Status:      domain.StepExecutionFailed,
 				Error:       "linting errors found",
 			}
@@ -126,7 +126,7 @@ var _ = Describe("StepExecutionRepository", func() {
 	Describe("ListByExecution", func() {
 		BeforeEach(func() {
 			// Create multiple step executions
-			stepNames := []string{"build", "test", "lint", "deploy"}
+			stepNames := []string{stepBuild, stepTest, stepLint, stepDeploy}
 			for _, name := range stepNames {
 				stepExecution := &domain.StepExecution{
 					ExecutionID: testExecutionID,
@@ -139,9 +139,9 @@ var _ = Describe("StepExecutionRepository", func() {
 
 			// Create step execution for a different execution
 			otherWorkflow := &domain.Workflow{
-				Name:        "Other Workflow",
+				Name:        otherWorkflowName,
 				Description: "Different execution",
-				Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine:latest"}},
+				Steps:       []domain.StepDefinition{{Name: stepName1, Image: testImage}},
 				Status:      domain.WorkflowActive,
 			}
 			err := workflowRepo.Create(ctx, otherWorkflow)
@@ -173,16 +173,16 @@ var _ = Describe("StepExecutionRepository", func() {
 				stepNames[i] = step.StepName
 				Expect(step.ExecutionID).To(Equal(testExecutionID))
 			}
-			Expect(stepNames).To(ContainElements("build", "test", "lint", "deploy"))
+			Expect(stepNames).To(ContainElements(stepBuild, stepTest, stepLint, stepDeploy))
 		})
 
 		It("should return steps in creation order", func() {
 			steps, err := repo.ListByExecution(ctx, testExecutionID.String())
 			Expect(err).NotTo(HaveOccurred())
-			Expect(steps[0].StepName).To(Equal("build"))
-			Expect(steps[1].StepName).To(Equal("test"))
-			Expect(steps[2].StepName).To(Equal("lint"))
-			Expect(steps[3].StepName).To(Equal("deploy"))
+			Expect(steps[0].StepName).To(Equal(stepBuild))
+			Expect(steps[1].StepName).To(Equal(stepTest))
+			Expect(steps[2].StepName).To(Equal(stepLint))
+			Expect(steps[3].StepName).To(Equal(stepDeploy))
 		})
 
 		It("should return error for invalid execution UUID", func() {
@@ -192,9 +192,9 @@ var _ = Describe("StepExecutionRepository", func() {
 
 		It("should return empty list for execution with no steps", func() {
 			newWorkflow := &domain.Workflow{
-				Name:        "Empty Workflow",
+				Name:        emptyWorkflowName,
 				Description: "No steps",
-				Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine:latest"}},
+				Steps:       []domain.StepDefinition{{Name: stepName1, Image: testImage}},
 				Status:      domain.WorkflowActive,
 			}
 			err := workflowRepo.Create(ctx, newWorkflow)
@@ -219,7 +219,7 @@ var _ = Describe("StepExecutionRepository", func() {
 		BeforeEach(func() {
 			existingStepExecution = &domain.StepExecution{
 				ExecutionID: testExecutionID,
-				StepName:    "build",
+				StepName:    stepBuild,
 				Status:      domain.StepExecutionPending,
 			}
 			err := repo.Create(ctx, existingStepExecution)
@@ -288,7 +288,7 @@ var _ = Describe("StepExecutionRepository", func() {
 		It("should prevent creating step execution with non-existent execution", func() {
 			stepExecution := &domain.StepExecution{
 				ExecutionID: uuid.New(),
-				StepName:    "build",
+				StepName:    stepBuild,
 				Status:      domain.StepExecutionPending,
 			}
 

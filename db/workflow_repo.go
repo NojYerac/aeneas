@@ -68,7 +68,7 @@ func (r *WorkflowRepository) Create(ctx context.Context, workflow *domain.Workfl
 	workflow.UpdatedAt = workflow.CreatedAt
 
 	query := sq.Insert("workflows").
-		Columns("id", "name", "description", "steps", "status", "created_at", "updated_at").
+		Columns(colID, "name", "description", "steps", "status", "created_at", "updated_at").
 		Values(
 			workflow.ID.String(),
 			workflow.Name,
@@ -101,13 +101,13 @@ func (r *WorkflowRepository) Get(ctx context.Context, id string) (*domain.Workfl
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		r.logger.WithError(err).WithField("id", id).Error("invalid workflow ID")
+		r.logger.WithError(err).WithField(colID, id).Error("invalid workflow ID")
 		return nil, err
 	}
 
-	query := sq.Select("id", "name", "description", "steps", "status", "created_at", "updated_at").
+	query := sq.Select(colID, "name", "description", "steps", "status", "created_at", "updated_at").
 		From("workflows").
-		Where(sq.Eq{"id": parsedID.String()}).
+		Where(sq.Eq{colID: parsedID.String()}).
 		PlaceholderFormat(r.ph)
 
 	querySQL, args, err := query.ToSql()
@@ -122,7 +122,7 @@ func (r *WorkflowRepository) Get(ctx context.Context, id string) (*domain.Workfl
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrWorkflowNotFound
 		}
-		r.logger.WithError(err).WithField("id", id).Error("failed to get workflow")
+		r.logger.WithError(err).WithField(colID, id).Error("failed to get workflow")
 		return nil, err
 	}
 
@@ -133,7 +133,7 @@ func (r *WorkflowRepository) List(ctx context.Context, opts domain.ListOptions) 
 	ctx, span := r.tracer.Start(ctx, "WorkflowRepository.List")
 	defer span.End()
 
-	query := sq.Select("id", "name", "description", "steps", "status", "created_at", "updated_at").
+	query := sq.Select(colID, "name", "description", "steps", "status", "created_at", "updated_at").
 		From("workflows").
 		PlaceholderFormat(r.ph)
 
@@ -195,7 +195,7 @@ func (r *WorkflowRepository) Update(ctx context.Context, workflow *domain.Workfl
 		Set("steps", string(stepsJSON)).
 		Set("status", string(workflow.Status)).
 		Set("updated_at", workflow.UpdatedAt).
-		Where(sq.Eq{"id": workflow.ID.String()}).
+		Where(sq.Eq{colID: workflow.ID.String()}).
 		PlaceholderFormat(r.ph)
 
 	querySQL, args, err := query.ToSql()
@@ -206,7 +206,7 @@ func (r *WorkflowRepository) Update(ctx context.Context, workflow *domain.Workfl
 
 	result, err := r.db.Exec(ctx, querySQL, args...)
 	if err != nil {
-		r.logger.WithError(err).WithField("id", workflow.ID).Error("failed to update workflow")
+		r.logger.WithError(err).WithField(colID, workflow.ID).Error("failed to update workflow")
 		return err
 	}
 

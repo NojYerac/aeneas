@@ -51,11 +51,11 @@ var _ = Describe("ExecutionService", func() {
 				workflowID = uuid.New().String()
 				workflow := &domain.Workflow{
 					ID:     uuid.MustParse(workflowID),
-					Name:   "Test Workflow",
+					Name:   testWorkflowName,
 					Status: domain.WorkflowActive,
 					Steps: []domain.StepDefinition{
-						{Name: "step1", Image: "alpine:latest"},
-						{Name: "step2", Image: "ubuntu:latest"},
+						{Name: stepName1, Image: testImage},
+						{Name: stepName2, Image: "ubuntu:latest"},
 					},
 				}
 				workflowRepo.On("Get", ctxMatcher, workflowID).Return(workflow, nil)
@@ -98,7 +98,7 @@ var _ = Describe("ExecutionService", func() {
 				workflowID = uuid.New().String()
 				workflow := &domain.Workflow{
 					ID:     uuid.MustParse(workflowID),
-					Name:   "Test Workflow",
+					Name:   testWorkflowName,
 					Status: domain.WorkflowDraft,
 				}
 				workflowRepo.On("Get", ctxMatcher, workflowID).Return(workflow, nil)
@@ -132,13 +132,13 @@ var _ = Describe("ExecutionService", func() {
 					{
 						ID:          uuid.New(),
 						ExecutionID: uuid.MustParse(executionID),
-						StepName:    "step1",
+						StepName:    stepName1,
 						Status:      domain.StepExecutionSucceeded,
 					},
 					{
 						ID:          uuid.New(),
 						ExecutionID: uuid.MustParse(executionID),
-						StepName:    "step2",
+						StepName:    stepName2,
 						Status:      domain.StepExecutionRunning,
 					},
 				}

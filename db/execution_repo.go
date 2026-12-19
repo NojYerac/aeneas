@@ -58,7 +58,7 @@ func (r *ExecutionRepository) Create(ctx context.Context, execution *domain.Exec
 	execution.ID = uuid.New()
 
 	query := sq.Insert("executions").
-		Columns("id", "workflow_id", "status", "started_at", "finished_at", "error").
+		Columns(colID, "workflow_id", "status", "started_at", "finished_at", "error").
 		Values(
 			execution.ID.String(),
 			execution.WorkflowID.String(),
@@ -90,13 +90,13 @@ func (r *ExecutionRepository) Get(ctx context.Context, id string) (*domain.Execu
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		r.logger.WithError(err).WithField("id", id).Error("invalid execution ID")
+		r.logger.WithError(err).WithField(colID, id).Error("invalid execution ID")
 		return nil, err
 	}
 
-	query := sq.Select("id", "workflow_id", "status", "started_at", "finished_at", "error").
+	query := sq.Select(colID, "workflow_id", "status", "started_at", "finished_at", "error").
 		From("executions").
-		Where(sq.Eq{"id": parsedID.String()}).
+		Where(sq.Eq{colID: parsedID.String()}).
 		PlaceholderFormat(r.ph)
 
 	querySQL, args, err := query.ToSql()
@@ -111,7 +111,7 @@ func (r *ExecutionRepository) Get(ctx context.Context, id string) (*domain.Execu
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrExecutionNotFound
 		}
-		r.logger.WithError(err).WithField("id", id).Error("failed to get execution")
+		r.logger.WithError(err).WithField(colID, id).Error("failed to get execution")
 		return nil, err
 	}
 
@@ -132,7 +132,7 @@ func (r *ExecutionRepository) ListByWorkflow(
 		return nil, err
 	}
 
-	query := sq.Select("id", "workflow_id", "status", "started_at", "finished_at", "error").
+	query := sq.Select(colID, "workflow_id", "status", "started_at", "finished_at", "error").
 		From("executions").
 		Where(sq.Eq{"workflow_id": parsedWorkflowID.String()}).
 		PlaceholderFormat(r.ph)
@@ -186,7 +186,7 @@ func (r *ExecutionRepository) Update(ctx context.Context, execution *domain.Exec
 		Set("started_at", execution.StartedAt).
 		Set("finished_at", execution.FinishedAt).
 		Set("error", execution.Error).
-		Where(sq.Eq{"id": execution.ID.String()}).
+		Where(sq.Eq{colID: execution.ID.String()}).
 		PlaceholderFormat(r.ph)
 
 	querySQL, args, err := query.ToSql()
@@ -197,7 +197,7 @@ func (r *ExecutionRepository) Update(ctx context.Context, execution *domain.Exec
 
 	result, err := r.db.Exec(ctx, querySQL, args...)
 	if err != nil {
-		r.logger.WithError(err).WithField("id", execution.ID.String()).Error("failed to update execution")
+		r.logger.WithError(err).WithField(colID, execution.ID.String()).Error("failed to update execution")
 		return err
 	}
 
@@ -220,13 +220,13 @@ func (r *ExecutionRepository) UpdateStatus(ctx context.Context, id string, statu
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		r.logger.WithError(err).WithField("id", id).Error("invalid execution ID")
+		r.logger.WithError(err).WithField(colID, id).Error("invalid execution ID")
 		return err
 	}
 
 	query := sq.Update("executions").
 		Set("status", string(status)).
-		Where(sq.Eq{"id": parsedID.String()}).
+		Where(sq.Eq{colID: parsedID.String()}).
 		PlaceholderFormat(r.ph)
 
 	querySQL, args, err := query.ToSql()
@@ -237,7 +237,7 @@ func (r *ExecutionRepository) UpdateStatus(ctx context.Context, id string, statu
 
 	result, err := r.db.Exec(ctx, querySQL, args...)
 	if err != nil {
-		r.logger.WithError(err).WithField("id", id).Error("failed to update execution status")
+		r.logger.WithError(err).WithField(colID, id).Error("failed to update execution status")
 		return err
 	}
 

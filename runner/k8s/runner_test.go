@@ -104,7 +104,7 @@ var _ = Describe("K8sRunner", func() {
 			step := &domain.StepDefinition{
 				Name:           "build-image",
 				Image:          "docker:latest",
-				Command:        []string{"docker"},
+				Command:        []string{dockerCommand},
 				Args:           []string{"build", "-t", "myapp:v1", "."},
 				Env:            map[string]string{"DOCKER_HOST": "unix:///var/run/docker.sock"},
 				TimeoutSeconds: 300,
@@ -112,7 +112,7 @@ var _ = Describe("K8sRunner", func() {
 
 			Expect(step.Name).To(Equal("build-image"))
 			Expect(step.Image).To(Equal("docker:latest"))
-			Expect(step.Command).To(Equal([]string{"docker"}))
+			Expect(step.Command).To(Equal([]string{dockerCommand}))
 			Expect(step.Args).To(HaveLen(4)) // "build", "-t", "myapp:v1", "."
 			Expect(step.Env["DOCKER_HOST"]).To(Equal("unix:///var/run/docker.sock"))
 			Expect(step.TimeoutSeconds).To(Equal(300))

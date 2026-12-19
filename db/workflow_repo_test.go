@@ -34,14 +34,14 @@ var _ = Describe("WorkflowRepository", func() {
 	Describe("Create", func() {
 		It("should create a new workflow", func() {
 			workflow := &domain.Workflow{
-				Name:        "Test Workflow",
+				Name:        testWorkflowName,
 				Description: "A test workflow",
 				Steps: []domain.StepDefinition{
 					{
-						Name:           "step1",
-						Image:          "alpine:latest",
-						Command:        []string{"echo"},
-						Args:           []string{"hello"},
+						Name:           stepName1,
+						Image:          testImage,
+						Command:        []string{cmdEcho},
+						Args:           []string{argHello},
 						Env:            map[string]string{"FOO": "bar"},
 						TimeoutSeconds: 30,
 					},
@@ -61,8 +61,8 @@ var _ = Describe("WorkflowRepository", func() {
 				Name:        "Complex Workflow",
 				Description: "Multi-step workflow",
 				Steps: []domain.StepDefinition{
-					{Name: "step1", Image: "alpine:latest", Command: []string{"echo"}, Args: []string{"hello"}},
-					{Name: "step2", Image: "alpine:latest", Command: []string{"echo"}, Args: []string{"world"}},
+					{Name: stepName1, Image: testImage, Command: []string{cmdEcho}, Args: []string{argHello}},
+					{Name: "step2", Image: testImage, Command: []string{cmdEcho}, Args: []string{"world"}},
 				},
 				Status: domain.WorkflowDraft,
 			}
@@ -85,8 +85,8 @@ var _ = Describe("WorkflowRepository", func() {
 		BeforeEach(func() {
 			existingWorkflow = &domain.Workflow{
 				Name:        "Existing Workflow",
-				Description: "Test",
-				Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine:latest"}},
+				Description: testDescription,
+				Steps:       []domain.StepDefinition{{Name: stepName1, Image: testImage}},
 				Status:      domain.WorkflowActive,
 			}
 			err := repo.Create(ctx, existingWorkflow)
@@ -118,7 +118,7 @@ var _ = Describe("WorkflowRepository", func() {
 				workflow := &domain.Workflow{
 					Name:        "Workflow " + string(rune('A'+i)),
 					Description: "Test workflow",
-					Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine:latest"}},
+					Steps:       []domain.StepDefinition{{Name: stepName1, Image: testImage}},
 					Status:      domain.WorkflowActive,
 				}
 				err := repo.Create(ctx, workflow)
@@ -177,7 +177,7 @@ var _ = Describe("WorkflowRepository", func() {
 			existingWorkflow = &domain.Workflow{
 				Name:        "Original Name",
 				Description: "Original Description",
-				Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine:latest"}},
+				Steps:       []domain.StepDefinition{{Name: stepName1, Image: testImage}},
 				Status:      domain.WorkflowActive,
 			}
 			err := repo.Create(ctx, existingWorkflow)
@@ -217,8 +217,8 @@ var _ = Describe("WorkflowRepository", func() {
 			nonExistent := &domain.Workflow{
 				ID:          uuid.New(),
 				Name:        "Non-existent",
-				Description: "Test",
-				Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine:latest"}},
+				Description: testDescription,
+				Steps:       []domain.StepDefinition{{Name: stepName1, Image: testImage}},
 				Status:      domain.WorkflowActive,
 			}
 

@@ -30,9 +30,9 @@ var _ = Describe("ExecutionRepository", func() {
 
 		// Create a test workflow
 		workflow := &domain.Workflow{
-			Name:        "Test Workflow",
+			Name:        testWorkflowName,
 			Description: "For testing executions",
-			Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine:latest"}},
+			Steps:       []domain.StepDefinition{{Name: stepName1, Image: testImage}},
 			Status:      domain.WorkflowActive,
 		}
 		err := workflowRepo.Create(ctx, workflow)
@@ -135,9 +135,9 @@ var _ = Describe("ExecutionRepository", func() {
 
 			// Create execution for a different workflow
 			otherWorkflow := &domain.Workflow{
-				Name:        "Other Workflow",
+				Name:        otherWorkflowName,
 				Description: "Should not appear in results",
-				Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine:latest"}},
+				Steps:       []domain.StepDefinition{{Name: stepName1, Image: testImage}},
 				Status:      domain.WorkflowActive,
 			}
 			err := workflowRepo.Create(ctx, otherWorkflow)
@@ -180,9 +180,9 @@ var _ = Describe("ExecutionRepository", func() {
 
 		It("should return empty list for workflow with no executions", func() {
 			newWorkflow := &domain.Workflow{
-				Name:        "Empty Workflow",
+				Name:        emptyWorkflowName,
 				Description: "No executions",
-				Steps:       []domain.StepDefinition{{Name: "step1", Image: "alpine:latest"}},
+				Steps:       []domain.StepDefinition{{Name: stepName1, Image: testImage}},
 				Status:      domain.WorkflowActive,
 			}
 			err := workflowRepo.Create(ctx, newWorkflow)

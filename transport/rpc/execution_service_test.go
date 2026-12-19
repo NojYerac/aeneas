@@ -60,7 +60,7 @@ var _ = Describe("ExecutionService", func() {
 						{
 							ID:          uuid.New(),
 							ExecutionID: uuid.MustParse(req.GetExecutionId()),
-							StepName:    "step-one",
+							StepName:    stepNameOne,
 							Status:      domain.StepExecutionRunning,
 						},
 					}, nil)
@@ -70,7 +70,7 @@ var _ = Describe("ExecutionService", func() {
 				Expect(res).ToNot(BeNil())
 				Expect(res.GetId()).To(Equal(req.GetExecutionId()))
 				Expect(res.GetSteps()).To(HaveLen(1))
-				Expect(res.GetSteps()[0].GetStepName()).To(Equal("step-one"))
+				Expect(res.GetSteps()[0].GetStepName()).To(Equal(stepNameOne))
 				Expect(res.GetSteps()[0].GetStatus()).To(Equal(pb.StepExecutionStatus_STEP_EXECUTION_STATUS_RUNNING))
 			})
 		})
@@ -119,7 +119,7 @@ var _ = Describe("ExecutionService", func() {
 					Return(&domain.Workflow{
 						ID:     uuid.MustParse(req.GetWorkflowId()),
 						Status: domain.WorkflowActive,
-						Steps:  []domain.StepDefinition{{Name: "step-one"}},
+						Steps:  []domain.StepDefinition{{Name: stepNameOne}},
 					}, nil)
 				mockExRepo.
 					On("Create", ctxMatcher, mock.AnythingOfType("*domain.Execution")).
