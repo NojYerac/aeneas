@@ -1,4 +1,4 @@
-ARG GO_VERSION=1.25.1
+ARG GO_VERSION=1.27.5
 # ── build stage ───────────────────────────────────────────────────────────────
 FROM golang:${GO_VERSION}-alpine AS builder
 
