@@ -1,6 +1,7 @@
 package local
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/client"
+	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/nojyerac/aeneas/domain"
 	"github.com/nojyerac/aeneas/runner"
 	"github.com/sirupsen/logrus"
@@ -142,12 +144,18 @@ func (r *LocalRunner) captureLogs(ctx context.Context, containerID string) (stri
 	}
 	defer logs.Close()
 
-	logBytes, err := io.ReadAll(logs)
-	if err != nil {
-		return "", err
+	return demuxLogs(logs)
+}
+
+// demuxLogs strips Docker's multiplexed stream framing (used for non-TTY
+// containers) and returns the payload of stdout and stderr in arrival order.
+func demuxLogs(src io.Reader) (string, error) {
+	var out bytes.Buffer
+	if _, err := stdcopy.StdCopy(&out, &out, src); err != nil {
+		return "", fmt.Errorf("failed to demultiplex container logs: %w", err)
 	}
 
-	return string(logBytes), nil
+	return out.String(), nil
 }
 
 // mapToEnvSlice converts a map of environment variables to a slice of KEY=VALUE strings
