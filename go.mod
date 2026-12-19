@@ -1,6 +1,6 @@
 module github.com/nojyerac/aeneas
 
-go 1.25.1
+go 1.27.5
 
 require (
 	github.com/Masterminds/squirrel v1.5.4
