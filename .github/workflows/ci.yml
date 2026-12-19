@@ -56,9 +56,6 @@ jobs:
   govulncheck:
     name: govulncheck
     runs-on: ubuntu-latest
-    # TODO flip to hard failure when clean (remove continue-on-error).
-    # Baseline on origin/main was not recorded: the Go sidecar was unavailable.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
 
