@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net"
 	"os"
 	"os/signal"
 	"sync"
+	"syscall"
 
 	"github.com/nojyerac/aeneas/config"
 	"github.com/nojyerac/aeneas/db"
@@ -28,7 +30,8 @@ import (
 func main() {
 	// init & config
 	version.SetServiceName("aeneas")
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	// SIGTERM is what container runtimes send; without it no spans are flushed there.
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	if err := config.InitAndValidate(); err != nil {
 		panic(err)
@@ -36,8 +39,10 @@ func main() {
 
 	// telemetry
 	logger := log.NewLogger(config.LogConfig)
+	log.SetDefaultCtxLogger(logger)
 	ctx = log.WithLogger(ctx, logger)
-	tracing.NewTracerProvider(config.TraceConfig)
+	tp, traceStarter := tracing.NewTracerProvider(config.TraceConfig)
+	tracing.SetGlobal(tp)
 	mp, metricHandler, err := metrics.NewMetricProvider()
 	if err != nil {
 		logger.WithError(err).Panic("failed to create metric provider")
@@ -86,12 +91,27 @@ func main() {
 		logger.WithError(err).Panic("failed to create server")
 	}
 	// start everything
-	run(ctx, database, hc, srv, eng)
+	run(ctx, database, hc, srv, eng, traceStarter)
 }
 
-func run(ctx context.Context, database libdb.Database, hc health.Checker, srv transport.Server, eng *engine.Engine) {
+func run(
+	ctx context.Context,
+	database libdb.Database,
+	hc health.Checker,
+	srv transport.Server,
+	eng *engine.Engine,
+	traceStarter tracing.Starter,
+) {
 	logger := log.FromContext(ctx)
 	wg := &sync.WaitGroup{}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		// Start blocks until canceled, then flushes spans and closes the exporter.
+		if err := traceStarter.Start(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			logger.WithError(err).Error("tracing exporter failed")
+		}
+	}()
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -109,7 +129,7 @@ func run(ctx context.Context, database libdb.Database, hc health.Checker, srv tr
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		if err := hc.Start(ctx); err != nil || err != context.Canceled {
+		if err := hc.Start(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			logger.WithError(err).Panic("health checker error")
 		}
 	}()
