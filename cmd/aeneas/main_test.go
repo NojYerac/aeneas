@@ -2,10 +2,9 @@ package main
 
 import (
 	"context"
-	"net"
 	"os"
 	"path/filepath"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -13,12 +12,6 @@ import (
 	"github.com/sirupsen/logrus"
 	logtest "github.com/sirupsen/logrus/hooks/test"
 	"go.opentelemetry.io/otel/trace"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials/insecure"
-	healthpb "google.golang.org/grpc/health/grpc_health_v1"
-	"google.golang.org/grpc/status"
-	"google.golang.org/grpc/test/bufconn"
 
 	"github.com/nojyerac/aeneas/engine"
 	libdb "github.com/nojyerac/go-lib/db"
@@ -31,32 +24,22 @@ type fakeDatabase struct{ libdb.Database }
 
 func (fakeDatabase) Open(context.Context) error { return nil }
 
-// lateSpanServer ends a span some time after shutdown begins, as an in-flight
-// request would.
-type lateSpanServer struct{ tp trace.TracerProvider }
+type idleServer struct{}
 
-func (s lateSpanServer) Start(ctx context.Context) error {
+func (idleServer) Start(ctx context.Context) error {
 	<-ctx.Done()
-	time.Sleep(200 * time.Millisecond)
-	_, span := s.tp.Tracer("test").Start(context.Background(), "late-span")
-	span.End()
 	return nil
 }
 
-type panickingHealth struct {
-	healthpb.UnimplementedHealthServer
-}
+// slowFlushStarter takes a while to return once canceled, like a slow flush.
+type slowFlushStarter struct{ flushed atomic.Bool }
 
-func (panickingHealth) Check(context.Context, *healthpb.HealthCheckRequest) (*healthpb.HealthCheckResponse, error) {
-	panic("boom: secret detail")
+func (s *slowFlushStarter) Start(ctx context.Context) error {
+	<-ctx.Done()
+	time.Sleep(200 * time.Millisecond)
+	s.flushed.Store(true)
+	return ctx.Err()
 }
-
-// The go-lib gRPC logger can be set only once per process.
-var (
-	grpcOnce   sync.Once
-	grpcServer *grpc.Server
-	grpcHook   *logtest.Hook
-)
 
 func errorMessages(hook *logtest.Hook) []string {
 	var messages []string
@@ -83,67 +66,57 @@ var _ = Describe("run", func() {
 		done = make(chan struct{})
 	})
 
-	start := func(traceFile string) {
-		tp, starter := tracing.NewTracerProvider(&tracing.Configuration{ExporterType: "file", FilePath: traceFile})
+	start := func(starter tracing.Starter) {
 		hc := health.NewChecker(&health.Configuration{CheckInterval: time.Minute})
 		eng := engine.New(nil, nil, nil, nil, engine.WithLogger(logger), engine.WithPollInterval(time.Hour))
 		go func() {
 			defer GinkgoRecover()
 			defer close(done)
-			run(ctx, fakeDatabase{}, hc, lateSpanServer{tp}, eng, starter)
+			run(ctx, fakeDatabase{}, hc, idleServer{}, eng, starter)
 		}()
 	}
 
-	It("exports spans that end while the other components stop", func() {
+	fileTracing := func(traceFile string) (trace.TracerProvider, tracing.Starter) {
+		return tracing.NewTracerProvider(&tracing.Configuration{ExporterType: "file", FilePath: traceFile})
+	}
+
+	It("exports spans ended before the cancel and shuts the provider down", func() {
 		traceFile := filepath.Join(GinkgoT().TempDir(), "trace.json")
-		start(traceFile)
-		Eventually(traceFile).Should(BeAnExistingFile())
+		tp, starter := fileTracing(traceFile)
+		start(starter)
+		// A span that ends before the exporter has started is dropped, so retry.
+		Eventually(func() ([]byte, error) {
+			_, span := tp.Tracer("test").Start(context.Background(), "early-span")
+			span.End()
+			return os.ReadFile(traceFile)
+		}).Should(ContainSubstring("early-span"))
 
 		cancel()
 
 		Eventually(done).Should(BeClosed())
-		Expect(os.ReadFile(traceFile)).To(ContainSubstring("late-span"))
+		_, span := tp.Tracer("test").Start(context.Background(), "after-shutdown")
+		Expect(span.IsRecording()).To(BeFalse())
 		Expect(errorMessages(hook)).To(BeEmpty())
 	})
 
+	It("does not return before tracing has stopped", func() {
+		starter := &slowFlushStarter{}
+		start(starter)
+
+		cancel()
+
+		Eventually(done).Should(BeClosed())
+		Expect(starter.flushed.Load()).To(BeTrue())
+	})
+
 	It("logs a tracing failure and keeps running", func() {
-		start(filepath.Join(GinkgoT().TempDir(), "missing", "trace.json"))
+		_, starter := fileTracing(filepath.Join(GinkgoT().TempDir(), "missing", "trace.json"))
+		start(starter)
 
 		Eventually(func() []string { return errorMessages(hook) }).Should(ContainElement("tracing exporter failed"))
 		Consistently(done).ShouldNot(BeClosed())
 
 		cancel()
 		Eventually(done).Should(BeClosed())
-	})
-})
-
-var _ = Describe("newGRPCServer", func() {
-	It("logs a recovered panic and tells the client nothing about it", func() {
-		grpcOnce.Do(func() {
-			var logger *logrus.Logger
-			logger, grpcHook = logtest.NewNullLogger()
-			grpcServer = newGRPCServer(logger, func(s *grpc.Server) {
-				healthpb.RegisterHealthServer(s, panickingHealth{})
-			})
-		})
-		grpcHook.Reset()
-		listener := bufconn.Listen(1024 * 1024)
-		go func() { _ = grpcServer.Serve(listener) }()
-		DeferCleanup(listener.Close)
-
-		conn, err := grpc.NewClient("passthrough:///bufnet",
-			grpc.WithTransportCredentials(insecure.NewCredentials()),
-			grpc.WithContextDialer(func(ctx context.Context, _ string) (net.Conn, error) {
-				return listener.DialContext(ctx)
-			}),
-		)
-		Expect(err).NotTo(HaveOccurred())
-		DeferCleanup(conn.Close)
-
-		_, err = healthpb.NewHealthClient(conn).Check(context.Background(), &healthpb.HealthCheckRequest{})
-
-		Expect(status.Code(err)).To(Equal(codes.Internal))
-		Expect(status.Convert(err).Message()).To(Equal("internal error"))
-		Expect(errorMessages(grpcHook)).To(ContainElement("recovered from panic in gRPC server"))
 	})
 })

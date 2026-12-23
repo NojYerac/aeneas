@@ -25,8 +25,6 @@ import (
 	libgrpc "github.com/nojyerac/go-lib/transport/grpc"
 	libhttp "github.com/nojyerac/go-lib/transport/http"
 	"github.com/nojyerac/go-lib/version"
-	"github.com/sirupsen/logrus"
-	"google.golang.org/grpc"
 )
 
 func main() {
@@ -41,6 +39,7 @@ func main() {
 
 	// telemetry
 	logger := log.NewLogger(config.LogConfig)
+	log.SetDefaultCtxLogger(logger)
 	ctx = log.WithLogger(ctx, logger)
 	tp, traceStarter := tracing.NewTracerProvider(config.TraceConfig)
 	tracing.SetGlobal(tp)
@@ -81,7 +80,7 @@ func main() {
 	http.RegisterRoutes(hSrv, workflowSvc, executionSvc)
 
 	reg := rpc.RegisterServices(workflowSvc, executionSvc, rpc.WithLogger(logger))
-	gSrv := newGRPCServer(logger, reg)
+	gSrv := libgrpc.NewServer(reg)
 
 	srv, err := transport.NewServer(
 		config.TransConfig,
@@ -95,13 +94,6 @@ func main() {
 	run(ctx, database, hc, srv, eng, traceStarter)
 }
 
-// newGRPCServer builds the gRPC server. go-lib logs a recovered panic only to
-// the logger set here, so without it a panic leaves no record.
-func newGRPCServer(logger logrus.FieldLogger, register func(*grpc.Server)) *grpc.Server {
-	libgrpc.SetLogger(logger)
-	return libgrpc.NewServer(register)
-}
-
 func run(
 	ctx context.Context,
 	database libdb.Database,
@@ -111,21 +103,15 @@ func run(
 	traceStarter tracing.Starter,
 ) {
 	logger := log.FromContext(ctx)
-
-	// Tracing stops on its own context, canceled only after the other components
-	// have returned, so the spans they end while stopping are still exported.
-	traceCtx, stopTracing := context.WithCancel(context.WithoutCancel(ctx))
-	defer stopTracing()
-	traceDone := make(chan struct{})
+	wg := &sync.WaitGroup{}
+	wg.Add(1)
 	go func() {
-		defer close(traceDone)
+		defer wg.Done()
 		// Start blocks until canceled, then flushes spans and closes the exporter.
-		if err := traceStarter.Start(traceCtx); err != nil && !errors.Is(err, context.Canceled) {
+		if err := traceStarter.Start(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			logger.WithError(err).Error("tracing exporter failed")
 		}
 	}()
-
-	wg := &sync.WaitGroup{}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -156,7 +142,5 @@ func run(
 	_ = eng.Stop()
 	logger.Info("Service stopping")
 	wg.Wait()
-	stopTracing()
-	<-traceDone
 	logger.Info("Service stopped")
 }
