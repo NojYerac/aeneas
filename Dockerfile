@@ -17,13 +17,19 @@ RUN CGO_ENABLED=0 go build \
     -o /out/aeneas \
     ./cmd/aeneas
 
+# The config loader needs its directory to exist, even with no files in it.
+RUN mkdir /out/config
+
 # ── runtime stage ─────────────────────────────────────────────────────────────
 FROM scratch
 
 COPY --from=builder /out/aeneas /aeneas
+# Empty by default; config.* files mounted here are loaded. Env vars take precedence.
+COPY --from=builder /out/config /config
 
 # Default: no-TLS, port 8080.  Override at runtime via env vars.
-ENV AENEAS_NO_TLS=true \
+ENV AENEAS_CONFIG_DIR=/config \
+    AENEAS_NO_TLS=true \
     AENEAS_PORT=8080 \
     AENEAS_LOG_LEVEL=info \
     AENEAS_EXPORTER_TYPE=noop \
