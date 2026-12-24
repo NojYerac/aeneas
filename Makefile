@@ -8,16 +8,8 @@ IMAGE_TAG ?= $(SERVICE):dev
 # The default config directory, ./config, is the Go package, so run uses the
 # gitignored configs/ instead. Both settings below can be set in the environment.
 .PHONY: run
-run: ## Run the service locally (no TLS, port 8080; needs PostgreSQL)
-	mkdir -p "$${AENEAS_CONFIG_DIR:-configs}"
-	AENEAS_CONFIG_DIR="$${AENEAS_CONFIG_DIR:-configs}" \
-	AENEAS_DATABASE_CONNECTION_STRING="$${AENEAS_DATABASE_CONNECTION_STRING:-postgres://localhost:5432/$(SERVICE)?sslmode=disable}" \
-	AENEAS_NO_TLS=true \
-	AENEAS_PORT=8080 \
-	AENEAS_SERVICE_NAME=$(SERVICE) \
-	AENEAS_LOG_LEVEL=debug \
-	AENEAS_EXPORTER_TYPE=stdout \
-	AENEAS_HEALTHCHECK_CHECK_INTERVAL=10s \
+run: ## Run the service locally (no TLS, port 8080)
+	AENEAS_CONFIG_DIR=configs \
 	go run ./cmd/$(SERVICE)
 
 # ── code quality ──────────────────────────────────────────────────────────────
