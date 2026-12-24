@@ -104,14 +104,15 @@ func run(
 ) {
 	logger := log.FromContext(ctx)
 	wg := &sync.WaitGroup{}
+
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		// Start blocks until canceled, then flushes spans and closes the exporter.
 		if err := traceStarter.Start(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			logger.WithError(err).Panic("tracing exporter failed")
 		}
 	}()
+
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -119,6 +120,7 @@ func run(
 			logger.WithError(err).Panic("database error")
 		}
 	}()
+
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -126,6 +128,7 @@ func run(
 			logger.WithError(err).Panic("server error")
 		}
 	}()
+
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -133,6 +136,7 @@ func run(
 			logger.WithError(err).Panic("health checker error")
 		}
 	}()
+
 	if err := eng.Start(ctx); err != nil && err != context.Canceled {
 		logger.WithError(err).Panic("engine error")
 	}
