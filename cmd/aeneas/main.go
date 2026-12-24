@@ -109,7 +109,7 @@ func run(
 		defer wg.Done()
 		// Start blocks until canceled, then flushes spans and closes the exporter.
 		if err := traceStarter.Start(ctx); err != nil && !errors.Is(err, context.Canceled) {
-			logger.WithError(err).Error("tracing exporter failed")
+			logger.WithError(err).Panic("tracing exporter failed")
 		}
 	}()
 	wg.Add(1)
