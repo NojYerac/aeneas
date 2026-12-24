@@ -6,12 +6,19 @@ IMAGE_TAG ?= $(SERVICE):dev
 
 # ── local development ─────────────────────────────────────────────────────────
 # The default config directory, ./config, is the Go package, so run uses the
-# gitignored configs/ instead. Both settings below can be set in the environment.
+# gitignored configs/ instead. AENEAS_CONFIG_DIR picks another directory.
+# The database connection string comes from AENEAS_DATABASE_CONNECTION_STRING,
+# else from a *config.* file in that directory. The localhost default applies only
+# when neither sets it, because an environment variable would override the file.
 .PHONY: run
 run: ## Run the service locally (no TLS, port 8080; needs PostgreSQL)
-	mkdir -p "$${AENEAS_CONFIG_DIR:-configs}"
-	AENEAS_CONFIG_DIR="$${AENEAS_CONFIG_DIR:-configs}" \
-	AENEAS_DATABASE_CONNECTION_STRING="$${AENEAS_DATABASE_CONNECTION_STRING:-postgres://localhost:5432/$(SERVICE)?sslmode=disable}" \
+	dir="$${AENEAS_CONFIG_DIR:-configs}"; mkdir -p "$$dir" || exit 1; \
+	if [ -z "$$AENEAS_DATABASE_CONNECTION_STRING" ] && \
+		! grep -qisE "^([^#]*[{,])?[[:space:]]*[\"']?database_connection_string[\"']?[[:space:]]*[:=]" \
+			"$$dir"/*config.* "$$dir"/.*config.*; then \
+		export AENEAS_DATABASE_CONNECTION_STRING="postgres://localhost:5432/$(SERVICE)?sslmode=disable"; \
+	fi; \
+	AENEAS_CONFIG_DIR="$$dir" \
 	AENEAS_NO_TLS=true \
 	AENEAS_PORT=8080 \
 	AENEAS_SERVICE_NAME=$(SERVICE) \

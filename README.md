@@ -183,6 +183,8 @@ make test
 make run
 ```
 
+`make run` needs a reachable PostgreSQL and reads `*config.*` files from the gitignored `configs/` directory. It connects to `postgres://localhost:5432/aeneas?sslmode=disable` unless `AENEAS_DATABASE_CONNECTION_STRING` or one of those files sets `database_connection_string`.
+
 ### Configuration
 
 All configuration uses environment variables prefixed with `AENEAS_`:
