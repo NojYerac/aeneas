@@ -174,7 +174,7 @@ aeneas/
 
 The Kubernetes job runner (`runner/k8s`) is built on `k8s.io/client-go` v0.38.0, with `k8s.io/api` and `k8s.io/apimachinery` at v0.38.0 (see `go.mod`).
 
-The supported cluster versions for this client-go release are **unverified**. The [client-go compatibility matrix](https://github.com/kubernetes/client-go/blob/v0.38.0/README.md#compatibility-matrix) at tag `v0.38.0` has no row for v0.38.0. Its last row is `v0.34.0`, which is marked as an exact match (✓) for Kubernetes 1.34 and as partial (`+-`) for 1.29 to 1.33. Until the matrix lists v0.38.0, do not assume a cluster range; test the runner against the cluster version you deploy to.
+The supported cluster versions for this client-go release are **unverified**. The [client-go compatibility matrix](https://github.com/kubernetes/client-go/blob/v0.38.0/README.md#compatibility-matrix) at tag `v0.38.0` has no row for v0.38.0. Its last numbered row is `v0.34.0` (exact match ✓ for Kubernetes 1.34). The matrix's `HEAD` row, which tracks the development branch and not a release, is marked partial (`+-`) for Kubernetes 1.29 through 1.34. Client-go `v0.x.y` tags match Kubernetes `v1.x.y` releases, so v0.38.0 corresponds to Kubernetes 1.38.0 code, but no cluster range is claimed for it. Until the matrix lists v0.38.0, do not assume a cluster range; test the runner against the cluster version you deploy to.
 
 ### Quick Start
 
