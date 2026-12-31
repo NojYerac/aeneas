@@ -192,9 +192,9 @@ The K8sRunner unit tests use fake Kubernetes clientsets and verify:
 - `github.com/moby/moby/client` (v0.6.4+) and `github.com/moby/moby/api` (v1.57.1+): Docker SDK for container operations
 
 ### K8sRunner
-- `k8s.io/client-go` (v0.32.3+): Kubernetes client library
-- `k8s.io/api` (v0.32.3+): Kubernetes API types
-- `k8s.io/apimachinery` (v0.32.3+): Kubernetes API machinery
+- `k8s.io/client-go` (v0.38.0): Kubernetes client library
+- `k8s.io/api` (v0.38.0): Kubernetes API types
+- `k8s.io/apimachinery` (v0.38.0): Kubernetes API machinery
 
 ## Known Issues / Notes
 
