@@ -170,6 +170,12 @@ aeneas/
 - PostgreSQL 15+ (for persistence tests)
 - Make
 
+### Kubernetes compatibility
+
+The Kubernetes job runner (`runner/k8s`) is built on `k8s.io/client-go` v0.38.0, with `k8s.io/api` and `k8s.io/apimachinery` at v0.38.0 (see `go.mod`).
+
+The supported cluster versions for this client-go release are **unverified**. The [client-go compatibility matrix](https://github.com/kubernetes/client-go/blob/v0.38.0/README.md#compatibility-matrix) at tag `v0.38.0` has no row for v0.38.0. Its last row is `v0.34.0`, which is marked as an exact match (✓) for Kubernetes 1.34 and as partial (`+-`) for 1.29 to 1.33. Until the matrix lists v0.38.0, do not assume a cluster range; test the runner against the cluster version you deploy to.
+
 ### Quick Start
 
 ```bash
