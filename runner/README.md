@@ -155,11 +155,7 @@ The two container specs (successful and failing commands) need a reachable Docke
 ginkgo -v runner/k8s/
 ```
 
-The K8sRunner unit tests use a fake Kubernetes clientset and verify:
-- Configuration handling (namespace, kubeconfig, cleanup retention)
-- Defaults applied when namespace or cleanup retention is empty or zero
-- StepDefinition handling
-- Watch handling when the watch channel closes (`runner_watch_test.go`)
+The K8sRunner unit tests use a fake Kubernetes clientset. The watch-closure spec in `runner_watch_test.go` verifies how the runner handles the watch channel closing. `runner_test.go` only constructs the runner and input structs; it does not check defaults or step handling.
 
 **Note**: Full integration tests for K8sRunner require a live Kubernetes cluster. See [runner/k8s/README.md](k8s/README.md) for manual integration test procedures using minikube or kind.
 
