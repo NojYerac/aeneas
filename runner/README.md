@@ -31,7 +31,11 @@ type Result struct {
 `mocks/runner/mock_Runner.go` is a mockery-generated mock (mockery v2.53.6) of `Runner`. Import it as `github.com/nojyerac/aeneas/mocks/runner` and set expectations with `EXPECT()`:
 
 ```go
-import mockrunner "github.com/nojyerac/aeneas/mocks/runner"
+import (
+    "github.com/nojyerac/aeneas/runner"
+    mockrunner "github.com/nojyerac/aeneas/mocks/runner"
+    "github.com/stretchr/testify/mock"
+)
 
 m := mockrunner.NewMockRunner(t)
 m.EXPECT().
@@ -143,10 +147,7 @@ The LocalRunner specs have no build tag. They run with the rest of the suite:
 ginkgo -v runner/local/
 ```
 
-They need a reachable Docker daemon and network access to pull `alpine:latest`. The timeout spec is skipped. The other specs verify:
-- A successful command exits with code 0
-- A failing command returns a non-zero exit code
-- Environment variables are passed to the container
+The two container specs (successful and failing commands) need a reachable Docker daemon and network access to pull `alpine:latest`. The three specs that verify timeouts, environment variables and `NewLocalRunner` are skipped (`Skip(...)`), so they never run. The two demux specs (`demux_test.go`) need neither Docker nor network.
 
 ### Unit Tests (K8sRunner)
 
