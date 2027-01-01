@@ -52,7 +52,7 @@ Docker-based implementation that executes steps in containers:
 - **Requirements**:
   - Docker daemon running and accessible
   - Docker SDK for Go (`github.com/moby/moby/client`, `github.com/moby/moby/api`)
-  - Go 1.25+ (due to project requirements)
+  - Go 1.27.5+ (matches go.mod)
 
 ### K8sRunner (`runner/k8s/`)
 
@@ -63,7 +63,7 @@ Kubernetes-based implementation that executes steps as Kubernetes Jobs:
   - Access to a Kubernetes cluster (in-cluster or via kubeconfig)
   - Kubernetes client-go libraries
   - Proper RBAC permissions to create/manage Jobs and Pods
-  - Go 1.25+ (due to project requirements)
+  - Go 1.27.5+ (matches go.mod)
 
 #### Features
 
@@ -84,7 +84,7 @@ defer runner.Close()
 
 step := domain.StepDefinition{
     Name:           "build",
-    Image:          "golang:1.25",
+    Image:          "golang:1.27.5",
     Command:        []string{"go"},
     Args:           []string{"build", "./..."},
     Env:            map[string]string{"CGO_ENABLED": "0"},
@@ -120,7 +120,7 @@ if err != nil {
 
 step := domain.StepDefinition{
     Name:           "build",
-    Image:          "golang:1.25",
+    Image:          "golang:1.27.5",
     Command:        []string{"go"},
     Args:           []string{"build", "./..."},
     Env:            map[string]string{"CGO_ENABLED": "0"},
@@ -152,7 +152,7 @@ The MockRunner tests run without external dependencies and verify:
 **Note**: LocalRunner tests are tagged with `// +build integration` and require:
 - Docker daemon running
 - Network access to pull images
-- Go 1.25+ toolchain
+- Go 1.27.5+ toolchain
 
 To run integration tests:
 
@@ -198,8 +198,6 @@ The K8sRunner unit tests use fake Kubernetes clientsets and verify:
 
 ## Known Issues / Notes
 
-1. **Go Version Requirement**: The project requires Go 1.25.1+. Some development environments may have Go 1.24.x, which can cause compilation issues with the Docker SDK due to module compatibility. Use `GOTOOLCHAIN=auto` to automatically download the required version.
+1. **Go Version Requirement**: The project requires Go 1.27.5+ (the `go` directive in go.mod). Some development environments may have an older Go toolchain, which can cause compilation issues with the Docker SDK due to module compatibility. Use `GOTOOLCHAIN=auto` to automatically download the required version.
 
-2. **Docker SDK Compatibility**: The `+incompatible` suffix on the Docker SDK version indicates it predates Go modules. Ensure Go 1.25+ is used for compilation.
-
-3. **Integration Test Environment**: LocalRunner integration tests require a properly configured Docker environment. Consider using Docker-in-Docker or ensuring the test runner has Docker socket access.
+2. **Integration Test Environment**: LocalRunner integration tests require a properly configured Docker environment. Consider using Docker-in-Docker or ensuring the test runner has Docker socket access.

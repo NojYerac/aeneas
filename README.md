@@ -166,7 +166,7 @@ aeneas/
 
 ### Prerequisites
 
-- Go 1.21+
+- Go 1.27.5+ (matches the `go` directive in go.mod)
 - PostgreSQL 15+ (for persistence tests)
 - Make
 
